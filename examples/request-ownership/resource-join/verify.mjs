@@ -7,7 +7,7 @@ function one(rows, predicate, label) {
   return matches[0];
 }
 function field(record, name) {
-  const values = record.attributes.filter((a) => a.key === name);
+  const values = (record.attributes ?? []).filter((a) => a.key === name);
   assert(values.length <= 1, `duplicate attribute ${name}`);
   const v = values[0]?.value;
   return (
@@ -28,7 +28,7 @@ export function visitFor(timing, spans) {
     : null;
 }
 
-function check({ native, origin, wire, otlp, first, bind }) {
+function check({ native, origin, wire, otlp, first, bind }, fallback) {
   const spans = [];
   const logs = [];
   for (const { path, payload } of otlp) {
@@ -51,19 +51,25 @@ function check({ native, origin, wire, otlp, first, bind }) {
   assert.equal(logs.length, 8);
   assert.equal(wire.length, 4);
   assert.equal(native.resources.length, 4);
-  assert.equal(native.observed.length, 2);
+  assert.equal(native.observed.length, fallback ? 0 : 2);
   const parent = one(spans, (s) => s.name === 'session', 'shared parent');
   assert.equal(new Set(spans.map((s) => s.spanId)).size, 5);
   assert.equal(new Set(wire.map((r) => r.traceparent)).size, 4);
   assert.equal(new Set(wire.map((r) => r.bytes)).size, 4);
   const ids = [native.hard, ...native.observed.map((n) => n.id)];
   const visits = ['A1', 'B1', 'A2'];
-  assert(ids.every((id) => id > 0));
-  assert.equal(new Set(ids).size, 3);
+  if (fallback) {
+    assert.equal(native.soft, false);
+    assert.equal(native.hard, undefined);
+  } else {
+    assert(ids.every((id) => id > 0));
+    assert.equal(new Set(ids).size, 3);
+  }
   const rows = [];
-  for (const [index, nav] of native.observed.entries()) {
+  for (const index of [0, 1]) {
+    const nav = native.observed[index];
     const pair = [];
-    assert(nav.interaction > 0);
+    if (!fallback) assert(nav.interaction > 0);
     for (const kind of ['route', 'callback']) {
       const step = index + 1;
       const expected = visits[kind === 'route' ? step : index];
@@ -77,12 +83,14 @@ function check({ native, origin, wire, otlp, first, bind }) {
         (r) => r.bytes === req.bytes,
         'native timing',
       );
-      assert(
-        entry.start >= nav.start &&
-          entry.start < nav.delivered &&
-          entry.end >= nav.delivered,
-      );
-      assert.equal(entry.id, nav.id);
+      if (!fallback) {
+        assert(
+          entry.start >= nav.start &&
+            entry.start < nav.delivered &&
+            entry.end >= nav.delivered,
+        );
+      }
+      assert.equal(entry.id, nav?.id);
       assert.equal(entry.interaction, null);
       pair.push({ kind, end: entry.end });
 
@@ -138,13 +146,13 @@ function check({ native, origin, wire, otlp, first, bind }) {
       );
       assert.equal(field(span, 'example.at_start'), ids[index]);
       assert.equal(field(app, 'example.at_emit'), ids[index]);
-      assert.equal(field(timing, 'example.at_emit'), nav.id);
+      assert.equal(field(timing, 'example.at_emit'), nav?.id);
       rows.push({
         step,
         kind,
         expected,
-        atStart: visits[index],
-        atEmit: visits[step],
+        atStart: fallback ? null : visits[index],
+        atEmit: fallback ? null : visits[step],
         joined,
       });
     }
@@ -164,7 +172,8 @@ export function verify(report) {
         (c) => c.bind === bind && c.first === first,
         'scenario',
       );
-      results.push({ bind, first, rows: check(sample) });
+      const rows = check(sample, Boolean(report.firefox));
+      results.push({ bind, first, rows });
     }
   }
   return results;

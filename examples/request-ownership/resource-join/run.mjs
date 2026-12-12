@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { build, stop } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { chromium, firefox } from 'playwright-core';
 import { verify } from './verify.mjs';
 
 const { outputFiles } = await build({
@@ -38,6 +38,9 @@ const server = createServer(async (req, res) => {
       traceparent: req.headers.traceparent,
       bytes,
     });
+    if (capture.wire.length === 2 * gates.step) {
+      gates.pair.resolve();
+    }
     await gates[body].promise;
     return res
       .writeHead(200, {
@@ -52,12 +55,18 @@ const server = createServer(async (req, res) => {
   }
   res.writeHead(404).end();
 });
-const browser = await chromium.launch({ channel: 'chrome' });
+const fallback = process.argv.includes('--firefox');
+const browser = fallback
+  ? await firefox.launch()
+  : await chromium.launch({ channel: 'chrome' });
 try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const report = { chrome: browser.version(), cases: [] };
+  const report = {
+    [fallback ? 'firefox' : 'chrome']: browser.version(),
+    cases: [],
+  };
   for (const bind of [false, true]) {
     for (const first of ['route', 'callback']) {
       const page = await browser.newPage();
@@ -66,18 +75,40 @@ try {
       page.on('pageerror', (error) => errors.push(error.message));
       capture = { bind, first, origin, wire: [], otlp: [] };
       await page.goto(`${origin}/a${bind ? '?owner' : ''}`);
+      assert.equal(
+        await page.evaluate(() => window.snapshot().soft),
+        !fallback,
+      );
       for (const step of [1, 2]) {
         gates = {
           step,
+          pair: Promise.withResolvers(),
           route: Promise.withResolvers(),
           callback: Promise.withResolvers(),
         };
         await page.evaluate(() => window.arm());
         await page.locator('button').click();
-        await page.waitForFunction(
-          (s) => window.snapshot().observed.length === s,
-          step,
-        );
+        if (fallback) {
+          let timeout;
+          try {
+            await Promise.race([
+              gates.pair.promise,
+              new Promise((_, reject) => {
+                timeout = setTimeout(
+                  () => reject(new Error('missing request pair')),
+                  7500,
+                );
+              }),
+            ]);
+          } finally {
+            clearTimeout(timeout);
+          }
+        } else {
+          await page.waitForFunction(
+            (s) => window.snapshot().observed.length === s,
+            step,
+          );
+        }
         for (const [index, kind] of [
           first,
           first === 'route' ? 'callback' : 'route',

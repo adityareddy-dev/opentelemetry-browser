@@ -19,7 +19,8 @@ const sdk = startBrowserSdk({
     processors: [
       {
         onStart(span, parent) {
-          span.setAttribute('example.at_start', current());
+          const id = current();
+          if (id) span.setAttribute('example.at_start', id);
           const owner = parent.getValue(key);
           if (owner) {
             span.setAttribute('example.visit', owner);
@@ -41,7 +42,8 @@ const sdk = startBrowserSdk({
           if (log.eventName === 'browser.resource_timing') {
             logCount++;
           }
-          log.setAttribute('example.at_emit', current());
+          const id = current();
+          if (id) log.setAttribute('example.at_emit', id);
           const owner = ctx?.getValue(key);
           if (owner) {
             log.setAttribute('example.visit', owner);
@@ -79,7 +81,9 @@ const observer = new PerformanceObserver((list) => {
     });
   }
 });
-observer.observe({ type: 'soft-navigation', buffered: true });
+const soft =
+  PerformanceObserver.supportedEntryTypes.includes('soft-navigation');
+if (soft) observer.observe({ type: 'soft-navigation', buffered: true });
 const request = (kind) =>
   fetch('/data', { method: 'POST', body: kind }).then((response) =>
     response.text(),
@@ -100,6 +104,7 @@ document.querySelector('button').onclick = () => {
   active = next;
 };
 window.snapshot = () => ({
+  soft,
   hard,
   observed,
   logCount,
