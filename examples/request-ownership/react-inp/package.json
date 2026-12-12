@@ -1,0 +1,23 @@
+{
+  "name": "browser-react-inp-replay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node replay.mjs"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/browser-instrumentation": "0.15.0",
+    "@opentelemetry/browser-sdk": "0.11.0",
+    "@opentelemetry/exporter-logs-otlp-http": "0.302.0",
+    "@opentelemetry/sdk-logs": "3.1.2",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "react-inp-blame": "2.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}
