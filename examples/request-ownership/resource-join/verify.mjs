@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 
 function one(rows, predicate, label) {
   const matches = rows.filter(predicate);
@@ -170,10 +169,7 @@ export function verify(report) {
   }
   return results;
 }
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (import.meta.main) {
   console.log(
     JSON.stringify(
       verify(JSON.parse(readFileSync(process.argv[2], 'utf8'))),
