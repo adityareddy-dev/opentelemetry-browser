@@ -1,0 +1,16 @@
+{
+  "name": "browser-microfrontend-ownership",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/browser-api": "0.4.0",
+    "@opentelemetry/browser-instrumentation": "0.15.0",
+    "@opentelemetry/browser-sdk": "0.11.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  },
+  "scripts": {
+    "test": "node run.mjs"
+  }
+}
