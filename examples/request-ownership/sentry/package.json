@@ -1,0 +1,20 @@
+{
+  "name": "browser-sentry-coexistence",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/browser-instrumentation": "0.15.0",
+    "@opentelemetry/browser-sdk": "0.11.0",
+    "@opentelemetry/core": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.1.2",
+    "@sentry/browser": "11.27.0",
+    "@sentry/core": "11.27.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}
