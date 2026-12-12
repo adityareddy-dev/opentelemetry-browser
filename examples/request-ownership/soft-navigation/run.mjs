@@ -9,7 +9,8 @@ const { outputFiles } = await build({
   bundle: true,
   write: false,
 });
-const server = createServer((req, res) => {
+let responseGate;
+const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
   if (path === '/test.js') {
     return res
@@ -24,12 +25,15 @@ const server = createServer((req, res) => {
       );
   }
   if (path.startsWith('/data/')) {
+    if (responseGate) {
+      await responseGate.promise;
+    }
     return res.writeHead(200, { 'Cache-Control': 'no-store' }).end('ok');
   }
   res.writeHead(404).end();
 });
 
-function compare({ hard, actions, observed, entries, spans }, bind) {
+function compare({ hard, actions, observed, entries, spans }, bind, delayed) {
   const ids = [hard, ...observed.map((n) => n.id)];
   const visits = ['A1', 'B1', 'A2'];
   assert.equal(new Set(ids).size, 3);
@@ -48,8 +52,10 @@ function compare({ hard, actions, observed, entries, spans }, bind) {
       assert.equal(resource.interaction, null);
       for (const item of [span, resource]) {
         assert(item.start >= n.start && item.start < n.delivered);
-        assert.equal(item.id, ids[i]);
       }
+      assert.equal(span.id, ids[i]);
+      assert.equal(resource.end >= n.delivered, delayed);
+      assert.equal(resource.id, ids[delayed ? i + 1 : i]);
       const current = observed.findLast((entry) => entry.start <= span.start);
       const expected = kind === 'route' ? visits[i + 1] : visits[i];
       assert.equal(span.visit, bind ? expected : null);
@@ -57,12 +63,13 @@ function compare({ hard, actions, observed, entries, spans }, bind) {
         path,
         expected,
         atStart: visits[ids.indexOf(span.id)],
+        resource: visits[ids.indexOf(resource.id)],
         byTime: visits[ids.indexOf(current.id)],
         explicit: span.visit,
       });
     }
   }
-  for (const method of ['atStart', 'byTime', 'explicit']) {
+  for (const method of ['atStart', 'resource', 'byTime', 'explicit']) {
     const matches = rows.filter((row) => row.expected === row[method]).length;
     assert.equal(matches, method === 'explicit' ? (bind ? 4 : 0) : 2);
   }
@@ -74,7 +81,12 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const results = [];
-  for (const bind of [false, true]) {
+  for (const { bind, delayed } of [
+    { bind: false, delayed: false },
+    { bind: true, delayed: false },
+    { bind: false, delayed: true },
+    { bind: true, delayed: true },
+  ]) {
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -92,8 +104,16 @@ try {
       'Chrome must expose soft-navigation entries',
     );
     for (const [i, next] of ['B1', 'A2'].entries()) {
+      responseGate = delayed ? Promise.withResolvers() : undefined;
       await page.evaluate(() => window.arm());
       await page.locator('button').click();
+      if (delayed) {
+        await page.waitForFunction(
+          (count) => window.read().observed.length === count,
+          i + 1,
+        );
+        responseGate.resolve();
+      }
       await page.waitForFunction(
         ([count, next]) => {
           const r = window.read();
@@ -109,11 +129,17 @@ try {
     }
     assert.deepEqual(errors, []);
     const capture = await page.evaluate(() => window.read());
-    results.push({ bind, rows: compare(capture, bind), capture });
+    results.push({
+      bind,
+      delayed,
+      rows: compare(capture, bind, delayed),
+      capture,
+    });
     await page.close();
   }
   console.log(JSON.stringify({ browser: browser.version(), results }, null, 2));
 } finally {
+  responseGate?.resolve();
   await browser.close();
   server.closeAllConnections();
   server.close();

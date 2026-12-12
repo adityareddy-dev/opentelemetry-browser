@@ -105,6 +105,7 @@ window.read = () => ({
     .map((e) => ({
       path: new URL(e.name).pathname,
       start: e.startTime,
+      end: e.responseEnd,
       id: e.navigationId,
       interaction: e.interactionId ?? null,
     })),
