@@ -14,6 +14,8 @@ import { SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 
 export const requestPhases = [
   'pre-sdk',
+  'pending-first',
+  'pending-late',
   'pre-load',
   'post-load',
   'post-load-image',
@@ -43,15 +45,18 @@ function html(mode, metaTraceparent) {
   }
   (async () => {
     console.log('fixture:pre-sdk');
+    const pendingFirst = request('pending-first');
+    const pendingLate = request('pending-late');
     await request('pre-sdk');
     const { start } = await import('/browser.js');
     Object.assign(fixture, start(fixture.stages));
     mark('sdk-started');
     console.log('fixture:pre-load');
-    await request('pre-load');
+    await Promise.all([request('pre-load'), pendingFirst]);
+    mark('before-release');
     fixture.late = async () => {
       console.log('fixture:post-load');
-      await request('post-load');
+      await Promise.all([request('post-load'), pendingLate]);
       mark('post-load-image');
       const image = new Image();
       image.src = base + '/post-load-image';
@@ -78,6 +83,12 @@ export async function serve(bundle) {
   const otlp = [];
   const errors = [];
   const gates = new Map();
+  const pending = new Map();
+  for (const mode of ['known', 'absent']) {
+    for (const phase of ['pending-first', 'pending-late']) {
+      pending.set(mode + phase, Promise.withResolvers());
+    }
+  }
   const propagator = new W3CTraceContextPropagator();
   let provider;
   let origin;
@@ -153,6 +164,14 @@ export async function serve(bundle) {
           parentSpanId: trace.getSpanContext(parent)?.spanId ?? null,
         },
       });
+      if (phase === 'pending-first' || phase === 'pending-late') {
+        await pending.get(mode + phase).promise;
+      }
+      if (phase === 'pre-load' || phase === 'post-load') {
+        const key =
+          mode + (phase === 'pre-load' ? 'pending-first' : 'pending-late');
+        pending.get(key).resolve();
+      }
       if (!phase) {
         send(response, 'text/html; charset=utf-8', html(mode, metaTraceparent));
       } else if (phase === 'post-load-image') {

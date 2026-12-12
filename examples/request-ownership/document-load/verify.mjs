@@ -81,10 +81,10 @@ export function verify({ mode, origin, browser, consoleMessages, wire, otlp }) {
   );
 
   assert.equal(wire.length, 1 + requestPhases.length);
-  assert.equal(received.spans.length, 8);
+  assert.equal(received.spans.length, 10);
   assert.equal(browserSpans.length, 3);
-  assert.equal(serverSpans.length, 5);
-  assert.equal(received.logs.length, 7);
+  assert.equal(serverSpans.length, 7);
+  assert.equal(received.logs.length, 9);
   assert.ok(received.logs.every((row) => row.service === 'fixture-browser'));
   // API SpanKind is zero-based. OTLP reserves zero for UNSPECIFIED.
   sameRecords(
@@ -215,8 +215,9 @@ export function verify({ mode, origin, browser, consoleMessages, wire, otlp }) {
   );
   assert.deepEqual(link(documentStart), link(document));
   assert.ok(
-    documentStart.observedAt >= loadEventStart,
-    'documentLoad created during or after load',
+    documentStart.observedAt >= loadEventStart &&
+      documentStart.observedAt <= loadEventEnd,
+    'documentLoad created during load',
   );
   const documentTimestamp =
     Number(BigInt(document.startTimeUnixNano) / 1000n) / 1000;
@@ -299,11 +300,21 @@ export function verify({ mode, origin, browser, consoleMessages, wire, otlp }) {
       );
       assert.deepEqual(
         link(timing),
-        phase === 'pre-sdk' ? link(document) : emptyLink,
+        phase === 'pre-sdk' || phase === 'pending-first'
+          ? link(document)
+          : emptyLink,
         `resource timing fallback ${phase}`,
       );
     }
-    if (phase === 'pre-sdk' || phase === 'pre-load') {
+    if (phase.startsWith('pending-')) {
+      assert(nativeEntry.fetchStart < start('sdk-started'));
+      assert(nativeEntry.responseEnd > start('sdk-started'));
+      if (phase === 'pending-first') {
+        assert(nativeEntry.responseEnd < loadEventStart);
+      } else {
+        assert(nativeEntry.responseEnd >= loadEventEnd);
+      }
+    } else if (phase === 'pre-sdk' || phase === 'pre-load') {
       assert.ok(
         nativeEntry.responseEnd <= loadEventStart,
         `native resource completed before load ${phase}`,
@@ -330,7 +341,7 @@ export function verify({ mode, origin, browser, consoleMessages, wire, otlp }) {
   );
   assert.equal(
     new Set(received.spans.map((row) => row.traceId)).size,
-    mode === 'known' ? 5 : 6,
+    mode === 'known' ? 7 : 8,
     'total trace count',
   );
 

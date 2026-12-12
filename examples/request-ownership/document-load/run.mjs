@@ -43,7 +43,7 @@ async function capture(chrome, server, mode) {
     await waitFor(
       page,
       'pre-load fetch and pending image',
-      ({ stages }) => stages['pre-load-done'] && server.hasGate(mode),
+      ({ stages }) => stages['before-release'] && server.hasGate(mode),
     );
     server.releaseGate(mode);
     await page.waitForLoadState('load');
