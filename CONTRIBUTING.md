@@ -193,6 +193,11 @@ For this group, there are two relevant SIG meetings to attend:
 Check out what we are working on and where we are heading in our
 [roadmap](docs/roadmap.md)
 
+### Releases
+
+Maintainers release with Release Please. See [Releasing](docs/releasing.md) for
+the steps.
+
 ### Issue Triage
 
 TODO: Document how we triage incoming issues

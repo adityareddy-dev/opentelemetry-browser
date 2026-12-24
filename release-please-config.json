@@ -3,6 +3,7 @@
   "bootstrap-sha": "07491d86505adfc79d7951cb6567400734296d80",
   "bump-minor-pre-major": true,
   "sequential-calls": true,
+  "pull-request-footer": "### Before merging\n\n- Agree on who approves the npm publish. Whoever merges this can't approve it.\n- Merge any dependency update that should ship in this release.\n- Read the `package.json` changes in the diff.\n\n### After merging\n\n- Approve the `npm-publish` job. If more than one run is waiting, start with the oldest.\n- Check that npm has every version listed above.\n\n[Release steps](https://github.com/open-telemetry/opentelemetry-browser/blob/main/docs/releasing.md). This PR was generated with [Release Please](https://github.com/googleapis/release-please).",
   "plugins": [{ "type": "node-workspace", "updatePeerDependencies": true }],
   "packages": {
     "packages/api": {
