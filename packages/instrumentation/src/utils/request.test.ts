@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getFetchBodyLength,
+  getHttpVersion,
   getXHRBodyLength,
   normalizeHttpRequestMethod,
 } from './request.ts';
@@ -357,5 +358,98 @@ describe('normalizeHttpRequestMethod', () => {
     const knownMethods = ['patch', 'PATCH'];
     expect(normalizeHttpRequestMethod('patch', knownMethods)).toBe('patch');
     expect(normalizeHttpRequestMethod('PATCH', knownMethods)).toBe('PATCH');
+  });
+});
+
+describe('getHttpVersion', () => {
+  const url = 'https://example.com/api';
+
+  function mockEntries(...entries: Partial<PerformanceResourceTiming>[]) {
+    return vi
+      .spyOn(performance, 'getEntriesByName')
+      .mockReturnValue(entries as PerformanceResourceTiming[]);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['http/1.0', '1.0'],
+    ['http/1.1', '1.1'],
+    ['h2', '2'],
+    ['h2c', '2'],
+    ['h3', '3'],
+    ['h3-29', '3'],
+  ])('should map %s to %s', (nextHopProtocol, version) => {
+    const spy = mockEntries({
+      startTime: 10,
+      nextHopProtocol,
+      transferSize: 301,
+      encodedBodySize: 1,
+    });
+
+    expect(getHttpVersion(url, 10)).toBe(version);
+    expect(spy).toHaveBeenCalledWith(url, 'resource');
+  });
+
+  it('should return undefined for another origin without `Timing-Allow-Origin`', () => {
+    mockEntries({ startTime: 10, nextHopProtocol: '' });
+
+    expect(getHttpVersion(url, 10)).toBeUndefined();
+  });
+
+  it('should return undefined when the browser has no entry yet', () => {
+    mockEntries();
+
+    expect(getHttpVersion(url, 10)).toBeUndefined();
+  });
+
+  it('should skip earlier requests to the same URL', () => {
+    mockEntries(
+      { startTime: 10, nextHopProtocol: 'http/1.1' },
+      { startTime: 30, nextHopProtocol: 'h2' },
+    );
+
+    expect(getHttpVersion(url, 20)).toBe('2');
+  });
+
+  it('should skip later requests to the same URL', () => {
+    mockEntries({ startTime: 100, nextHopProtocol: 'h3' });
+
+    expect(getHttpVersion(url, 10)).toBeUndefined();
+  });
+
+  it.each([
+    ['from the HTTP cache', 0],
+    ['from the HTTP cache after a 304', 300],
+  ])('should return undefined for a response %s', (_, transferSize) => {
+    mockEntries({
+      startTime: 10,
+      nextHopProtocol: 'h2',
+      transferSize,
+      encodedBodySize: 4,
+    });
+
+    expect(getHttpVersion(url, 10)).toBeUndefined();
+  });
+
+  // Safari reports these sizes for requests to another origin.
+  it('should return the version when both sizes are 0', () => {
+    mockEntries({
+      startTime: 10,
+      nextHopProtocol: 'h2',
+      transferSize: 0,
+      encodedBodySize: 0,
+    });
+
+    expect(getHttpVersion(url, 10)).toBe('2');
+  });
+
+  it('should return undefined without `performance.getEntriesByName`', () => {
+    vi.stubGlobal('performance', {});
+
+    expect(getHttpVersion(url, 10)).toBeUndefined();
   });
 });

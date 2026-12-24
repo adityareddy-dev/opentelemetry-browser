@@ -216,3 +216,31 @@ export function normalizeHttpRequestMethod(
 export function getHttpClientSpanName(method: string): string {
   return method === '_OTHER' ? 'HTTP' : method;
 }
+
+/**
+ * Returns the HTTP version of a finished request, such as `1.1` or `2`, from
+ * its resource timing entry. Browsers add most entries before the span ends, so
+ * nothing waits for one. The version is unknown when the entry isn't there yet,
+ * the timing buffer is full, or another origin sends no `Timing-Allow-Origin`.
+ * https://github.com/open-telemetry/semantic-conventions/blob/main/docs/registry/attributes/network.md#network-protocol-version
+ */
+export function getHttpVersion(url: string, start: number): string | undefined {
+  const entries = performance.getEntriesByName?.(url, 'resource') as
+    | PerformanceResourceTiming[]
+    | undefined;
+  const entry = entries?.find(
+    ({ startTime, transferSize, encodedBodySize }) =>
+      // Requests start within a few milliseconds of the call. An entry that
+      // starts later belongs to another request to the same URL.
+      startTime >= start &&
+      startTime < start + 50 &&
+      // A cached response can carry the version it was first fetched with. Its
+      // `transferSize` is 0, or 300 after a 304. All others add 300 to the size
+      // of the body. Safari reports 0 for both on requests to another origin.
+      // https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-transfersize
+      (transferSize > 300 || !encodedBodySize),
+  );
+
+  // ALPN protocol IDs: `http/1.1`, `h2`, `h3`
+  return entry?.nextHopProtocol.match(/[\d.]+/)?.[0];
+}

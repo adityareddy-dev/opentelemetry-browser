@@ -11,6 +11,7 @@ import {
   ATTR_HTTP_REQUEST_METHOD,
   ATTR_HTTP_REQUEST_METHOD_ORIGINAL,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
+  ATTR_NETWORK_PROTOCOL_VERSION,
   ATTR_SERVER_ADDRESS,
   ATTR_SERVER_PORT,
   ATTR_URL_FULL,
@@ -21,6 +22,7 @@ import { getNetworkContextRegistry } from '../utils/NetworkContextRegistry.ts';
 import {
   getFetchBodyLength,
   getHttpClientSpanName,
+  getHttpVersion,
   normalizeHttpRequestMethod,
 } from '../utils/request.ts';
 import { matchesUrl, parseUrl, serverPortFromUrl } from '../utils/url.ts';
@@ -292,12 +294,19 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
   }
 
   /**
-   * Adds the status code, span status and `error.type`. Runs before
-   * `applyCustomAttributesOnSpan` so values the hook writes replace them.
+   * Adds the status code, HTTP version, span status and `error.type`. Runs
+   * before `applyCustomAttributesOnSpan` so values the hook writes replace them.
    */
   private _addFinalSpanAttributes(span: Span, response: FetchResponse) {
     if (response.status !== undefined) {
       span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, response.status);
+    }
+
+    const resource = this._spanResources.get(span);
+    const protocolVersion =
+      resource && getHttpVersion(resource.name, resource.fetchStart);
+    if (protocolVersion) {
+      span.setAttribute(ATTR_NETWORK_PROTOCOL_VERSION, protocolVersion);
     }
 
     // https://github.com/open-telemetry/semantic-conventions/blob/main/docs/http/http-spans.md#status

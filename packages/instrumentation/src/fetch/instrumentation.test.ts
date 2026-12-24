@@ -21,6 +21,7 @@ import {
   ATTR_HTTP_REQUEST_METHOD,
   ATTR_HTTP_REQUEST_METHOD_ORIGINAL,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
+  ATTR_NETWORK_PROTOCOL_VERSION,
   ATTR_SERVER_ADDRESS,
   ATTR_SERVER_PORT,
   ATTR_URL_FULL,
@@ -217,6 +218,13 @@ describe('FetchInstrumentation', () => {
     const url = new URL(path, location.href);
     return url.href;
   };
+
+  // The entry of an old request to the same URL, and of one starting now.
+  const mockTimingEntries = (nextHopProtocol: string) =>
+    vi.spyOn(performance, 'getEntriesByName').mockReturnValue([
+      { startTime: 0, nextHopProtocol: 'http/1.1' },
+      { startTime: performance.now(), nextHopProtocol },
+    ] as PerformanceResourceTiming[]);
 
   const scopeName = '@opentelemetry/browser-instrumentation/fetch';
   const getFetchSpans = () =>
@@ -544,6 +552,27 @@ describe('FetchInstrumentation', () => {
 
       // Context has been registered for the resource
       assertResourceRegistered({ span, url, startTime, endTime });
+    });
+
+    it('should set the HTTP version the browser reports', async () => {
+      const url = getUrlForPath('/api/get');
+      const request = fetch(url);
+      const getEntriesByName = mockTimingEntries('h2');
+      await (await request).json();
+
+      const span = await waitForSpan(url);
+      expect(span.attributes[ATTR_NETWORK_PROTOCOL_VERSION]).toBe('2');
+      expect(getEntriesByName).toHaveBeenCalledWith(url, 'resource');
+    });
+
+    it('should leave out the HTTP version when the browser does not report it', async () => {
+      const url = getUrlForPath('/api/get');
+      const request = fetch(url);
+      mockTimingEntries('');
+      await (await request).json();
+
+      const span = await waitForSpan(url);
+      expect(span.attributes[ATTR_NETWORK_PROTOCOL_VERSION]).toBeUndefined();
     });
 
     it('should name the span HTTP for an unknown method', async () => {

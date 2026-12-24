@@ -11,6 +11,7 @@ import {
   ATTR_HTTP_REQUEST_METHOD,
   ATTR_HTTP_REQUEST_METHOD_ORIGINAL,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
+  ATTR_NETWORK_PROTOCOL_VERSION,
   ATTR_SERVER_ADDRESS,
   ATTR_SERVER_PORT,
   ATTR_URL_FULL,
@@ -20,6 +21,7 @@ import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
 import { getNetworkContextRegistry } from '../utils/NetworkContextRegistry.ts';
 import {
   getHttpClientSpanName,
+  getHttpVersion,
   getXHRBodyLength,
   normalizeHttpRequestMethod,
 } from '../utils/request.ts';
@@ -227,6 +229,11 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
       // Status code only has a meaningful value if request got a response
       if (eventName === 'load') {
         span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, xhr.status);
+      }
+
+      const protocolVersion = getHttpVersion(url.href, Number(start));
+      if (protocolVersion) {
+        span.setAttribute(ATTR_NETWORK_PROTOCOL_VERSION, protocolVersion);
       }
 
       if (eventName !== 'abort') {
