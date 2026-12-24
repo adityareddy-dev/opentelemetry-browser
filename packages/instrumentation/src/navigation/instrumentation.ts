@@ -7,6 +7,7 @@ import type { LogRecord } from '@opentelemetry/api';
 import { SeverityNumber } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { version } from '../../package.json' with { type: 'json' };
+import { CLIENT_SIDE_SCHEMA_URL } from '../schemaUrls.ts';
 import {
   ATTR_BROWSER_NAVIGATION_HASH_CHANGE,
   ATTR_BROWSER_NAVIGATION_SAME_DOCUMENT,
@@ -61,7 +62,12 @@ export class NavigationInstrumentation extends InstrumentationBase<NavigationIns
     | undefined;
 
   constructor(config: NavigationInstrumentationConfig = {}) {
-    super('@opentelemetry/browser-instrumentation/navigation', version, config);
+    super(
+      '@opentelemetry/browser-instrumentation/navigation',
+      version,
+      config,
+      { schemaUrl: CLIENT_SIDE_SCHEMA_URL },
+    );
   }
 
   protected override _init(): void {

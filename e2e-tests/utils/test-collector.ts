@@ -51,6 +51,7 @@ interface ExportTraceServiceRequest {
     scopeSpans: Array<{
       scope: { name: string; version?: string };
       spans: OtlpSpan[];
+      schemaUrl?: string;
     }>;
   }>;
 }
@@ -61,6 +62,7 @@ interface ExportLogsServiceRequest {
     scopeLogs: Array<{
       scope: { name: string; version?: string };
       logRecords: OtlpLogRecord[];
+      schemaUrl?: string;
     }>;
   }>;
 }
@@ -101,5 +103,19 @@ export const collector = {
         rl.scopeLogs.flatMap((sl) => sl.logRecords),
       ),
     );
+  },
+
+  /** Returns the schema URL sent with each span and log batch of `scopeName`. */
+  getSchemaUrls(scopeName: string): Array<string | undefined> {
+    return [
+      ...tracePayloads.flatMap((p) =>
+        p.resourceSpans.flatMap((rs) => rs.scopeSpans),
+      ),
+      ...logPayloads.flatMap((p) =>
+        p.resourceLogs.flatMap((rl) => rl.scopeLogs),
+      ),
+    ]
+      .filter(({ scope }) => scope.name === scopeName)
+      .map(({ schemaUrl }) => schemaUrl);
   },
 };

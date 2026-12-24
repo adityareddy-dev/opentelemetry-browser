@@ -100,6 +100,10 @@ export class DialogInstrumentation extends InstrumentationBase {
 - `this.tracer`, `this.logger` and `this.propagator` come from the deps passed
   to the first `enable()`, or from the global API for a dep that is left out.
   They throw until the first `enable()` succeeds.
+- When a published semantic conventions registry defines the spans and events
+  you emit, pass the schema URL of that registry version as `{ schemaUrl }`, the
+  fourth argument of `super()`. The example leaves it out, because no registry
+  defines `my_org.dialog.open`.
 - `_safeExecute()` logs a throw or a rejected promise. It does not pass them to
   the page.
 

@@ -47,6 +47,27 @@ describe('ConsoleInstrumentation', () => {
     );
   });
 
+  it('sends its schema URL with the logs', async () => {
+    result = testSdkSetup([new ConsoleInstrumentation()]);
+
+    console.log('log message');
+
+    await vi.waitFor(
+      () => {
+        expect(
+          collector.getSchemaUrls(
+            '@opentelemetry/browser-instrumentation/console',
+          ),
+        ).toContainEqual(
+          expect.stringMatching(
+            /^https:\/\/opentelemetry\.io\/schemas\/client-side-dev\//,
+          ),
+        );
+      },
+      { timeout: 2000 },
+    );
+  });
+
   it('maps each console method to its severity number', async () => {
     result = testSdkSetup([new ConsoleInstrumentation()]);
 

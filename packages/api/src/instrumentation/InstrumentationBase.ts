@@ -58,16 +58,25 @@ export abstract class InstrumentationBase<ConfigType extends object = object>
   public readonly instrumentationVersion: string;
   protected readonly _config: ConfigType;
   protected readonly _diag: DiagLogger;
+  private readonly _instrumentationSchemaUrl: string | undefined;
   private _state: State = 'new';
   private _resolved: Resolved | undefined;
 
+  /**
+   * Set `options.schemaUrl` when a published semantic conventions registry
+   * defines the spans and events of this instrumentation. It is the schema URL
+   * of the registry version they follow, and it is sent with the
+   * instrumentation scope.
+   */
   constructor(
     instrumentationName: string,
     instrumentationVersion: string,
     config: ConfigType,
+    options?: { schemaUrl?: string },
   ) {
     this.instrumentationName = instrumentationName;
     this.instrumentationVersion = instrumentationVersion;
+    this._instrumentationSchemaUrl = options?.schemaUrl;
     this._config = config;
     this._diag = diag.createComponentLogger({ namespace: instrumentationName });
   }
@@ -156,14 +165,15 @@ export abstract class InstrumentationBase<ConfigType extends object = object>
   private _resolve(deps: InstrumentationDeps | undefined): void {
     const name = this.instrumentationName;
     const version = this.instrumentationVersion;
+    const options = { schemaUrl: this._instrumentationSchemaUrl };
     // The trace and logs APIs return proxies, so a provider set as global after
     // this call still receives the data.
     const tracerProvider = deps?.tracerProvider ?? trace.getTracerProvider();
     const loggerProvider = deps?.loggerProvider ?? logs.getLoggerProvider();
     this._resolved = {
       deps: deps && { ...deps },
-      tracer: tracerProvider.getTracer(name, version),
-      logger: loggerProvider.getLogger(name, version),
+      tracer: tracerProvider.getTracer(name, version, options),
+      logger: loggerProvider.getLogger(name, version, options),
       propagator: deps?.propagator ?? propagation,
     };
   }

@@ -6,6 +6,7 @@
 import { context, SeverityNumber } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { version } from '../../package.json' with { type: 'json' };
+import { CLIENT_SIDE_SCHEMA_URL } from '../schemaUrls.ts';
 import { ATTR_CONSOLE_METHOD, CONSOLE_LOG_EVENT_NAME } from './semconv.ts';
 import type { ConsoleInstrumentationConfig, ConsoleMethod } from './types.ts';
 
@@ -93,7 +94,9 @@ export class ConsoleInstrumentation extends InstrumentationBase<ConsoleInstrumen
   private _isRecording = false;
 
   constructor(config: ConsoleInstrumentationConfig = {}) {
-    super('@opentelemetry/browser-instrumentation/console', version, config);
+    super('@opentelemetry/browser-instrumentation/console', version, config, {
+      schemaUrl: CLIENT_SIDE_SCHEMA_URL,
+    });
   }
 
   private _getMessageSerializer(): (args: unknown[]) => string {

@@ -8,6 +8,7 @@ import { SeverityNumber } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { version } from '../../package.json' with { type: 'json' };
 import { getDocumentLoadContext } from '../document-load/context.ts';
+import { CLIENT_SIDE_SCHEMA_URL } from '../schemaUrls.ts';
 import {
   ATTR_NAVIGATION_CONNECT_END,
   ATTR_NAVIGATION_CONNECT_START,
@@ -57,6 +58,7 @@ export class NavigationTimingInstrumentation extends InstrumentationBase<Navigat
       '@opentelemetry/browser-instrumentation/navigation-timing',
       version,
       config,
+      { schemaUrl: CLIENT_SIDE_SCHEMA_URL },
     );
   }
 

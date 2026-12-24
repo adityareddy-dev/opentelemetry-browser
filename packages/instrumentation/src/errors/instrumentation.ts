@@ -12,6 +12,7 @@ import {
   ATTR_EXCEPTION_TYPE,
 } from '@opentelemetry/semantic-conventions';
 import { version } from '../../package.json' with { type: 'json' };
+import { CORE_SCHEMA_URL } from '../schemaUrls.ts';
 import type { ErrorLike, ErrorsInstrumentationConfig } from './types.ts';
 
 const EXCEPTION_EVENT_NAME = 'exception';
@@ -23,7 +24,9 @@ export class ErrorsInstrumentation extends InstrumentationBase<ErrorsInstrumenta
     | undefined;
 
   constructor(config: ErrorsInstrumentationConfig = {}) {
-    super('@opentelemetry/browser-instrumentation/errors', version, config);
+    super('@opentelemetry/browser-instrumentation/errors', version, config, {
+      schemaUrl: CORE_SCHEMA_URL,
+    });
   }
 
   protected override _onEnable(): void {

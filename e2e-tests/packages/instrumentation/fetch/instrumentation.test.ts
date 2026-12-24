@@ -109,6 +109,27 @@ describe('FetchInstrumentation', () => {
     expect(span.status.code).toBeUndefined(); // UNSET, omitted as the proto3 default
   });
 
+  it('sends its schema URL with the spans', async () => {
+    result = testSdkSetup([new FetchInstrumentation()]);
+
+    await fetch(getUrlForPath('/e2e/fetch/get'));
+
+    await vi.waitFor(
+      () => {
+        expect(
+          collector.getSchemaUrls(
+            '@opentelemetry/browser-instrumentation/fetch',
+          ),
+        ).toContainEqual(
+          expect.stringMatching(
+            /^https:\/\/opentelemetry\.io\/schemas\/\d+\.\d+\.\d+$/,
+          ),
+        );
+      },
+      { timeout: 2000 },
+    );
+  });
+
   it('sets the span status to error for a non-2xx response', async () => {
     result = testSdkSetup([new FetchInstrumentation()]);
 

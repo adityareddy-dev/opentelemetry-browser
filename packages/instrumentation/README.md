@@ -912,6 +912,23 @@ instrumentations in `opentelemetry-js` and `opentelemetry-js-contrib`:
 Do not use a classic instrumentation for the same API as one of these. A classic
 instrumentation cannot detect our patches, so both would record every call.
 
+## Schema URLs
+
+Each instrumentation has its own instrumentation scope. The scope carries the
+[schema URL](https://opentelemetry.io/docs/specs/otel/schemas/#schema-url) of
+the semantic conventions registry that defines the instrumentation's events or
+spans, so a backend knows which version of the conventions they follow.
+
+| Instrumentations                                                    | Registry                                                                                      |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Console, Navigation, Navigation Timing, Resource Timing, Web Vitals | [Client-side conventions](https://github.com/open-telemetry/semantic-conventions-client-side) |
+| Errors, Fetch, XHR                                                  | [Core conventions](https://github.com/open-telemetry/semantic-conventions)                    |
+| Document Load, Element Timing, Long Animation Frames, User Action   | None yet, so the scope has no schema URL                                                      |
+
+The versions are in [`schemaUrls.ts`](src/schemaUrls.ts). An event can also have
+attributes that its registry version does not define yet, such as
+`browser.web_vital.navigation_id`.
+
 ## Writing an instrumentation
 
 Extend `InstrumentationBase`. Do not implement the `Instrumentation` interface
@@ -960,6 +977,11 @@ Take the instrumentation's own dependencies, such as a store, in the
 constructor. Only `tracerProvider`, `loggerProvider` and `propagator` go through
 `enable()`. They cannot be constructor arguments, because `startBrowserSdk`
 creates them after you construct the instrumentation.
+
+When a published semantic conventions registry defines your spans and events,
+pass the schema URL of the registry version they follow as `{ schemaUrl }`, the
+fourth argument of `super()`. The tracer and the logger both get it. Leave it
+out when no registry defines them, as in the example below.
 
 There is `_wrap()` but no unwrap. Patches are never removed, because other code
 may have wrapped on top of ours. So a patch must check `isEnabled()`, and pass

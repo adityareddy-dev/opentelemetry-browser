@@ -14,6 +14,7 @@ import type {
 import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals/attribution';
 import { defaultSanitizeUrl, sanitizeScriptUrls } from '#utils';
 import { version } from '../../package.json' with { type: 'json' };
+import { CLIENT_SIDE_SCHEMA_URL } from '../schemaUrls.ts';
 import {
   ATTR_WEB_VITAL_DELTA,
   ATTR_WEB_VITAL_ID,
@@ -54,7 +55,12 @@ export class WebVitalsInstrumentation extends InstrumentationBase<WebVitalsInstr
   private _softNavsActive = false;
 
   constructor(config: WebVitalsInstrumentationConfig = {}) {
-    super('@opentelemetry/browser-instrumentation/web-vitals', version, config);
+    super(
+      '@opentelemetry/browser-instrumentation/web-vitals',
+      version,
+      config,
+      { schemaUrl: CLIENT_SIDE_SCHEMA_URL },
+    );
   }
 
   // Subscribes on the first enable, not in `_init()`: the library reports some

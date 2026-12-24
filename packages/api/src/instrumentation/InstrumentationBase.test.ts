@@ -4,7 +4,13 @@
  */
 
 import type { DiagLogger, TextMapPropagator } from '@opentelemetry/api';
-import { DiagLogLevel, diag, propagation, trace } from '@opentelemetry/api';
+import {
+  DiagLogLevel,
+  diag,
+  logs,
+  propagation,
+  trace,
+} from '@opentelemetry/api';
 import {
   InMemoryLogRecordExporter,
   LoggerProvider,
@@ -52,8 +58,8 @@ class Probe extends InstrumentationBase {
   public onEnableError: unknown;
   public onDisableError: unknown;
 
-  constructor() {
-    super('test', '1.0.0', {});
+  constructor(options?: { schemaUrl?: string }) {
+    super('test', '1.0.0', {}, options);
   }
 
   public emitSpan(name: string): void {
@@ -120,6 +126,14 @@ const createTracerProvider = () => {
   return { exporter, provider };
 };
 
+const createLoggerProvider = () => {
+  const exporter = new InMemoryLogRecordExporter();
+  const provider = new LoggerProvider({
+    processors: [new SimpleLogRecordProcessor({ exporter })],
+  });
+  return { exporter, provider };
+};
+
 const spanNames = (exporter: InMemorySpanExporter): string[] =>
   exporter.getFinishedSpans().map((span) => span.name);
 
@@ -132,6 +146,7 @@ describe('InstrumentationBase', () => {
 
   afterEach(() => {
     trace.disable();
+    logs.disable();
     vi.restoreAllMocks();
   });
 
@@ -209,13 +224,10 @@ describe('InstrumentationBase', () => {
     });
 
     it('uses a passed loggerProvider', () => {
-      const exporter = new InMemoryLogRecordExporter();
-      const loggerProvider = new LoggerProvider({
-        processors: [new SimpleLogRecordProcessor({ exporter })],
-      });
+      const { exporter, provider } = createLoggerProvider();
       const probe = new Probe();
 
-      probe.enable({ loggerProvider });
+      probe.enable({ loggerProvider: provider });
       probe.emitLog('passed');
 
       expect(exporter.getFinishedLogRecords().map((r) => r.body)).toEqual([
@@ -300,6 +312,73 @@ describe('InstrumentationBase', () => {
       probe.enable();
 
       expect(probe.exposedPropagator()).toBe(propagation);
+    });
+  });
+
+  describe('schemaUrl', () => {
+    const SCHEMA_URL = 'https://example.com/schemas/1.0.0';
+
+    const setup = () => {
+      const traces = createTracerProvider();
+      const logRecords = createLoggerProvider();
+      return {
+        deps: {
+          tracerProvider: traces.provider,
+          loggerProvider: logRecords.provider,
+        },
+        emittedSchemaUrls: () => ({
+          spans: traces.exporter
+            .getFinishedSpans()
+            .map((span) => span.instrumentationScope.schemaUrl),
+          logRecords: logRecords.exporter
+            .getFinishedLogRecords()
+            .map((record) => record.instrumentationScope.schemaUrl),
+        }),
+      };
+    };
+
+    it('is on the scope of spans and log records', () => {
+      const { deps, emittedSchemaUrls } = setup();
+      const probe = new Probe({ schemaUrl: SCHEMA_URL });
+
+      probe.enable(deps);
+      probe.emitSpan('span');
+      probe.emitLog('log');
+
+      expect(emittedSchemaUrls()).toEqual({
+        spans: [SCHEMA_URL],
+        logRecords: [SCHEMA_URL],
+      });
+    });
+
+    it('is on the scope when the global providers are set after enable()', () => {
+      const { deps, emittedSchemaUrls } = setup();
+      const probe = new Probe({ schemaUrl: SCHEMA_URL });
+
+      probe.enable();
+      trace.setGlobalTracerProvider(deps.tracerProvider);
+      logs.setGlobalLoggerProvider(deps.loggerProvider);
+      probe.emitSpan('span');
+      probe.emitLog('log');
+
+      expect(emittedSchemaUrls()).toEqual({
+        spans: [SCHEMA_URL],
+        logRecords: [SCHEMA_URL],
+      });
+    });
+
+    it('is not set by default', () => {
+      const { deps, emittedSchemaUrls } = setup();
+      const probe = new Probe();
+
+      probe.enable(deps);
+      probe.emitSpan('span');
+      probe.emitLog('log');
+
+      expect(emittedSchemaUrls()).toEqual({
+        spans: [undefined],
+        logRecords: [undefined],
+      });
     });
   });
 

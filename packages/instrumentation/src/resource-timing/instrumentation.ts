@@ -9,6 +9,7 @@ import { InstrumentationBase } from '@opentelemetry/browser-api';
 import { getNetworkContextRegistry } from '#utils';
 import { version } from '../../package.json' with { type: 'json' };
 import { getDocumentLoadContext } from '../document-load/context.ts';
+import { CLIENT_SIDE_SCHEMA_URL } from '../schemaUrls.ts';
 import { matchesUrl } from '../utils/url.ts';
 import type { IdleCallbackHandle } from './idle-callback-shim.ts';
 import {
@@ -73,6 +74,7 @@ export class ResourceTimingInstrumentation extends InstrumentationBase<ResourceT
       '@opentelemetry/browser-instrumentation/resource-timing',
       version,
       config,
+      { schemaUrl: CLIENT_SIDE_SCHEMA_URL },
     );
   }
 

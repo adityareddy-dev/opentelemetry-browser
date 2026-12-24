@@ -16,6 +16,7 @@ import {
   ATTR_URL_FULL,
 } from '@opentelemetry/semantic-conventions';
 import { version } from '../../package.json' with { type: 'json' };
+import { CORE_SCHEMA_URL } from '../schemaUrls.ts';
 import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
 import { getNetworkContextRegistry } from '../utils/NetworkContextRegistry.ts';
 import {
@@ -36,7 +37,9 @@ export class FetchInstrumentation extends InstrumentationBase<FetchInstrumentati
   private _spanResources: Map<Span, PerformanceResourceTiming> = new Map();
 
   constructor(config: FetchInstrumentationConfig = {}) {
-    super('@opentelemetry/browser-instrumentation/fetch', version, config);
+    super('@opentelemetry/browser-instrumentation/fetch', version, config, {
+      schemaUrl: CORE_SCHEMA_URL,
+    });
   }
 
   protected override _init(): void {

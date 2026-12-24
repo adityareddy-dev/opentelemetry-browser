@@ -16,6 +16,7 @@ import {
   ATTR_URL_FULL,
 } from '@opentelemetry/semantic-conventions';
 import { version } from '../../package.json' with { type: 'json' };
+import { CORE_SCHEMA_URL } from '../schemaUrls.ts';
 import { isTracingSuppressed } from '../utils/isTracingSuppressed.ts';
 import { getNetworkContextRegistry } from '../utils/NetworkContextRegistry.ts';
 import {
@@ -44,7 +45,9 @@ export class XhrInstrumentation extends InstrumentationBase<XhrInstrumentationCo
   private _xhrSpanMap: WeakMap<XMLHttpRequest, XhrRecord> = new WeakMap();
 
   constructor(config: XhrInstrumentationConfig = {}) {
-    super('@opentelemetry/browser-instrumentation/xhr', version, config);
+    super('@opentelemetry/browser-instrumentation/xhr', version, config, {
+      schemaUrl: CORE_SCHEMA_URL,
+    });
   }
 
   protected override _init(): void {
