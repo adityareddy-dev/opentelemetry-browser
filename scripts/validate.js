@@ -9,6 +9,8 @@
  * 4. Bundle size (gzipped, comments stripped)
  * 5. No node_modules in dist
  * 6. Module integrity (ESM-only, no require())
+ * 7. No unresolved subpath imports
+ * 8. Entry points load in Node
  */
 
 import { execSync, spawnSync } from 'node:child_process';
@@ -359,7 +361,38 @@ function checkNoUnresolvedSubpathImports(units) {
   return allPassed;
 }
 
-function main() {
+// Apps that render on the server import these packages in Node, so loading an
+// entry point must not need `window`.
+async function checkServerImports() {
+  logSection('8. Imports in Node');
+  let allPassed = true;
+
+  for (const pkg of getPackagesWithDist()) {
+    const { name, exports } = JSON.parse(
+      fs.readFileSync(path.join(PACKAGES_DIR, pkg, 'package.json'), 'utf-8'),
+    );
+
+    for (const subpath of Object.keys(exports)) {
+      if (subpath.endsWith('.json')) {
+        continue;
+      }
+
+      const entryPoint = path.posix.join(name, subpath);
+      try {
+        await import(entryPoint);
+        log(`  ✓ ${entryPoint}`, COLORS.green);
+      } catch (error) {
+        log(`  ✗ ${entryPoint}`, COLORS.red);
+        log(`    ${error.stack}`, COLORS.dim);
+        allPassed = false;
+      }
+    }
+  }
+
+  return allPassed;
+}
+
+async function main() {
   logSection('OpenTelemetry Browser Validation');
 
   const packages = getPackagesWithDist();
@@ -383,6 +416,7 @@ function main() {
       name: 'No unresolved subpath imports',
       passed: checkNoUnresolvedSubpathImports(units),
     },
+    { name: 'Server imports', passed: await checkServerImports() },
   ];
 
   logSection('Validation Summary');
