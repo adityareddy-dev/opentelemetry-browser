@@ -120,7 +120,9 @@ export class WebVitalsInstrumentation extends InstrumentationBase<WebVitalsInstr
         attribution.interactionTime ?? (metric.navigationStartTime || undefined)
       );
     }
-    // Durations are relative to restore time or prerender activation.
+    // FCP, LCP, TTFB: metric.value is relative to the navigation start: the restore
+    // time for bfcache, the soft navigation's startTime, or 0 for hard navigations.
+    // Prerendered pages also report 0, but their values are relative to activationStart.
     const navigationEntry = metric.attribution.navigationEntry;
     const activationStart =
       navigationEntry && 'activationStart' in navigationEntry

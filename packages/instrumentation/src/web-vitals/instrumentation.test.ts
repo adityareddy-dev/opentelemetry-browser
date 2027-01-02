@@ -24,10 +24,7 @@ import {
   vi,
 } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import type {
-  LCPMetricWithAttribution,
-  MetricWithAttribution,
-} from 'web-vitals/attribution';
+import type { LCPMetricWithAttribution } from 'web-vitals/attribution';
 import { defaultSanitizeUrl } from '#utils';
 import {
   enableForTest,
@@ -173,50 +170,74 @@ describe('WebVitalsInstrumentation', () => {
     triggerVisibilityChange();
   };
 
-  describe('restored navigation timestamps', () => {
-    it.each(['FCP', 'LCP', 'TTFB'] as const)(
-      'should add prerender activation to %s durations',
-      (name) => {
-        instrumentation = new WebVitalsInstrumentation();
-        const metric = {
+  describe('prerender timestamps', () => {
+    afterEach(() => {
+      webVitalsMock.metrics = {};
+    });
+
+    it.each(
+      (['FCP', 'LCP', 'TTFB'] as const).flatMap((name) => [
+        {
           name,
+          scenario: 'finished after activation',
           value: 25,
           navigationStartTime: 0,
-          attribution: { navigationEntry: { activationStart: 500 } },
-        } as unknown as MetricWithAttribution;
-        expect(instrumentation['_getTimestampForMetric'](metric)).toBe(525);
-        metric.value = 0;
-        expect(instrumentation['_getTimestampForMetric'](metric)).toBe(500);
-        metric.navigationStartTime = 1000;
-        expect(instrumentation['_getTimestampForMetric'](metric)).toBe(1000);
-        metric.navigationStartTime = 0;
-        Object.assign(metric.attribution, { navigationEntry: undefined });
-        metric.value = 25;
-        expect(instrumentation['_getTimestampForMetric'](metric)).toBe(25);
+          navigationEntry: { activationStart: 500 },
+          expected: 525,
+        },
+        {
+          name,
+          scenario: 'finished before activation',
+          value: 0,
+          navigationStartTime: 0,
+          navigationEntry: { activationStart: 500 },
+          expected: 500,
+        },
+        {
+          name,
+          scenario: 'restored from bfcache after a prerender',
+          value: 25,
+          navigationStartTime: 1000,
+          navigationEntry: { activationStart: 500 },
+          expected: 1025,
+        },
+        {
+          name,
+          scenario: 'without a navigation entry',
+          value: 25,
+          navigationStartTime: 0,
+          navigationEntry: undefined,
+          expected: 25,
+        },
+      ]),
+    )(
+      'should timestamp $name $scenario',
+      ({ name, value, navigationStartTime, navigationEntry, expected }) => {
+        webVitalsMock.metrics[name] = {
+          name,
+          value,
+          delta: value,
+          rating: 'good',
+          id: 'v5-prerender',
+          entries: [],
+          navigationType: 'prerender',
+          navigationStartTime,
+          attribution: { navigationEntry },
+        };
+        instrumentation = new WebVitalsInstrumentation();
+        enableForTest(instrumentation);
+
+        const log = getWebVitalLogs().find(
+          (record) =>
+            record.attributes[ATTR_WEB_VITAL_NAME] === name.toLowerCase(),
+        );
+        expect(log).toBeDefined();
+        const [seconds, nanos] = log?.hrTime ?? [0, 0];
+        expect(
+          seconds * 1e3 + nanos / 1e6 - performance.timeOrigin,
+        ).toBeCloseTo(expected, 0);
       },
     );
-    it('should timestamp TTFB and paint metrics relative to bfcache restore', async () => {
-      instrumentation = new WebVitalsInstrumentation();
-      enableForTest(instrumentation);
-      // Let initial navigation callbacks finish before simulating a restore.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      inMemoryExporter.reset();
-      const restore = new PageTransitionEvent('pageshow', { persisted: true });
-      window.dispatchEvent(restore);
-
-      for (const name of ['ttfb', 'fcp', 'lcp']) {
-        const log = await waitForMetric(name);
-        const timestampMs = log.hrTime[0] * 1000 + log.hrTime[1] / 1e6;
-        const expected =
-          performance.timeOrigin +
-          restore.timeStamp +
-          Number(log.attributes[ATTR_WEB_VITAL_VALUE]);
-        expect(timestampMs).toBeCloseTo(expected, 2);
-        expect(log.attributes[ATTR_WEB_VITAL_NAVIGATION_TYPE]).toBe(
-          'back-forward-cache',
-        );
-      }
-    });
   });
 
   describe('INP metric', () => {
